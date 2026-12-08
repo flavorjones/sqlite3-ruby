@@ -31,9 +31,6 @@ jobs:
       TIMEOUT: 10
       MAX_HANGS: 3
     steps:
-      - uses: ruby/setup-ruby-pkgs@2233d39c1315c667a2970436418b520a6300124e # v1.33.5
-        with:
-          ruby-version: "3.4"
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         id: msys2
         with:
@@ -43,6 +40,9 @@ jobs:
             ruby
             autoconf
             mingw-w64-ucrt-x86_64-gcc
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: "3.4"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -54,6 +54,7 @@ jobs:
           ref: ${{ matrix.sha }}
           path: ruby
       - name: build miniruby
+        id: build
         shell: msys2 {0}
         run: |
           cd ruby
@@ -64,21 +65,21 @@ jobs:
           make -j4 miniruby
           ./miniruby -v
       - name: no require
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           REQUIRE: ""
           MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         shell: bash
         run: PATH="$(cygpath -u "$MSYS2_LOCATION")/ucrt64/bin:$PATH" TARGET_RUBY="$PWD/build/miniruby.exe" TARGET_RUBY_ARGS="-I $PWD/ruby/lib" ruby stress-repo/stress/driver.rb stress-repo/stress/seq2.rb $RUNS $PARALLEL $TIMEOUT
       - name: require weakref
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           REQUIRE: weakref
           MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         shell: bash
         run: PATH="$(cygpath -u "$MSYS2_LOCATION")/ucrt64/bin:$PATH" TARGET_RUBY="$PWD/build/miniruby.exe" TARGET_RUBY_ARGS="-I $PWD/ruby/lib" ruby stress-repo/stress/driver.rb stress-repo/stress/seq2.rb $RUNS $PARALLEL $TIMEOUT
       - name: require delegate
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           REQUIRE: delegate
           MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
