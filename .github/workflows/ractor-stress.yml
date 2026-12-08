@@ -39,12 +39,30 @@ jobs:
       - name: show build
         run: |
           ruby --disable-gems -Ilib -e 'require "sqlite3"; p [RUBY_DESCRIPTION, SQLite3::SQLITE_VERSION, SQLite3.ractor_safe?]'
-      - name: control (no SQLite)
+      - name: first plain, second plain
         if: ${{ !cancelled() }}
-        run: ruby stress/driver.rb stress/control.rb $RUNS $PARALLEL 60
-      - name: gem
+        env:
+          FIRST: plain
+          SECOND: plain
+        run: ruby stress/driver.rb stress/seq.rb 1000 $PARALLEL 20
+      - name: first plain, second sqlite
         if: ${{ !cancelled() }}
-        run: ruby stress/driver.rb stress/gem.rb $RUNS $PARALLEL 60
+        env:
+          FIRST: plain
+          SECOND: sqlite
+        run: ruby stress/driver.rb stress/seq.rb 1000 $PARALLEL 20
+      - name: first callback, second plain
+        if: ${{ !cancelled() }}
+        env:
+          FIRST: callback
+          SECOND: plain
+        run: ruby stress/driver.rb stress/seq.rb 1000 $PARALLEL 20
+      - name: first callback, second sqlite
+        if: ${{ !cancelled() }}
+        env:
+          FIRST: callback
+          SECOND: sqlite
+        run: ruby stress/driver.rb stress/seq.rb 1000 $PARALLEL 20
       - name: gem, with progress markers
         if: ${{ !cancelled() }}
         run: ruby stress/driver.rb stress/gem_traced.rb 1000 $PARALLEL 20
