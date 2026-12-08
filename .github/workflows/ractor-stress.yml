@@ -1,0 +1,47 @@
+name: ractor exit stress
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - card-1142-*
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    name: "windows ${{ matrix.ruby }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ["4.0", "3.4"]
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUNS: 500
+      PARALLEL: 4
+    steps:
+      - name: configure git crlf
+        run: |
+          git config --system core.autocrlf false
+          git config --system core.eol lf
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby-pkgs@2233d39c1315c667a2970436418b520a6300124e # v1.33.5
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - run: bundle exec rake compile -- --disable-system-libraries
+      - name: show build
+        run: |
+          ruby --disable-gems -Ilib -e 'require "sqlite3"; p [RUBY_DESCRIPTION, SQLite3::SQLITE_VERSION, SQLite3.ractor_safe?]'
+      - name: control (no SQLite)
+        if: ${{ !cancelled() }}
+        run: ruby stress/driver.rb stress/control.rb $RUNS $PARALLEL 60
+      - name: gem
+        if: ${{ !cancelled() }}
+        run: ruby stress/driver.rb stress/gem.rb $RUNS $PARALLEL 60
