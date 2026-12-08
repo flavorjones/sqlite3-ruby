@@ -45,3 +45,6 @@ jobs:
       - name: gem
         if: ${{ !cancelled() }}
         run: ruby stress/driver.rb stress/gem.rb $RUNS $PARALLEL 60
+      - name: gem, with progress markers
+        if: ${{ !cancelled() }}
+        run: ruby stress/driver.rb stress/gem_traced.rb 1000 $PARALLEL 20

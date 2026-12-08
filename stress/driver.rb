@@ -2,7 +2,8 @@
 #
 # Runs SCRIPT in child processes and reports, for each run, whether it exited
 # and how long it took from printing "exiting" to exiting. A hang is reported
-# as "hang_before_exiting" or "hang_after_exiting", with the child's output.
+# as "hang_without_stdout" or "hang_after_stdout", with the child's output. A
+# script that does not sync stdout prints nothing until it exits.
 require "open3"
 require "rbconfig"
 
@@ -41,7 +42,7 @@ parallel.times.map do
           status = wait_thr.value.success? && stdout == "exiting" ? :ok : :failed
           results << { status:, latency_ms: printed_at && ((exited_at - printed_at) * 1000).round, stdout:, stderr: }
         else
-          status = printed_at ? :hang_after_exiting : :hang_before_exiting
+          status = printed_at ? :hang_after_stdout : :hang_without_stdout
           Process.kill(:KILL, wait_thr.pid)
           out_reader.join(5)
           err_reader.join(5)
