@@ -10,6 +10,8 @@ require "rbconfig"
 
 script, runs, parallel, timeout = ARGV[0], Integer(ARGV[1]), Integer(ARGV[2]), Float(ARGV[3] || 60)
 clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+# TARGET_RUBY runs the children with another Ruby, such as a freshly built miniruby, with TARGET_RUBY_ARGS.
+child_command = ENV["TARGET_RUBY"] ? [ENV["TARGET_RUBY"], *ENV.fetch("TARGET_RUBY_ARGS", "").split] : [RbConfig.ruby, "--disable-gems", "-Ilib"]
 
 # With HANG_DEBUGGER=gdb, attach gdb to a hung child and return every thread's backtrace.
 def dump_stacks(pid)
@@ -33,7 +35,7 @@ results = Queue.new
 parallel.times.map do
   Thread.new do
     while hangs_lock.synchronize { hangs < max_hangs } && queue.pop
-      Open3.popen3(RbConfig.ruby, "--disable-gems", "-Ilib", script) do |stdin, out, err, wait_thr|
+      Open3.popen3(*child_command, script) do |stdin, out, err, wait_thr|
         stdin.close
         stdout = +""
         stderr = +""
@@ -76,7 +78,7 @@ while (r = results.pop)
   all << r
 end
 
-puts "#{script} on #{RUBY_DESCRIPTION}"
+puts "#{script} on #{ENV["TARGET_RUBY"] ? `#{ENV["TARGET_RUBY"]} -v`.strip : RUBY_DESCRIPTION}"
 puts "results: #{all.map { _1[:status] }.tally} (#{all.size} of #{runs} runs#{", stopped at MAX_HANGS" if hangs >= max_hangs})"
 latencies = all.filter_map { _1[:latency_ms] }.sort
 unless latencies.empty?

@@ -1,9 +1,6 @@
 name: ractor exit stress
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - card-1142-*
 
 permissions:
   contents: read

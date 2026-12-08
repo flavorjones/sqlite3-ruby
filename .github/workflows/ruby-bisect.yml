@@ -1,0 +1,86 @@
+name: ruby bisect
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - card-1142-*
+
+permissions:
+  contents: read
+
+jobs:
+  bisect:
+    name: "${{ matrix.label }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: "v4.0.10", sha: a704b7cd95a42cc0cf5f307137bf3aac0285b915 }
+          - { label: "master 0% (branch point)", sha: d375bcc965d4a0c661785fa94150f6202e99c1ce }
+          - { label: "master 25%", sha: c859018af12638454f84bc5471d9eceb9dd281e4 }
+          - { label: "master 50%", sha: b938d066d848739d72c1bac0b1a781ea1bcbcfdf }
+          - { label: "master 58%, parent of 90e729c9", sha: 46e53809f5a7d05fed8b92ac6bf6a9ca8336a78f }
+          - { label: "master 58%, 90e729c9", sha: 90e729c9bcd7d5b909cc1546cd40a0e2afbb906c }
+          - { label: "master 75%", sha: e8baec457e2036fb5202ea5573e86dde7329b941 }
+          - { label: "master 100%", sha: fa7fcd4952bb32e8a0fa9b272da57fc219c76841 }
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      RUNS: 100
+      PARALLEL: 4
+      TIMEOUT: 10
+      MAX_HANGS: 3
+    steps:
+      - uses: ruby/setup-ruby-pkgs@2233d39c1315c667a2970436418b520a6300124e # v1.33.5
+        with:
+          ruby-version: "3.4"
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: >-
+            make
+            ruby
+            autoconf
+            mingw-w64-ucrt-x86_64-gcc
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: stress-repo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: ruby/ruby
+          ref: ${{ matrix.sha }}
+          path: ruby
+      - name: build miniruby
+        shell: msys2 {0}
+        run: |
+          cd ruby
+          ./autogen.sh
+          mkdir ../build
+          cd ../build
+          ../ruby/configure --disable-install-doc --with-baseruby="$(command -v ruby)"
+          make -j4 miniruby
+          ./miniruby -v
+      - name: no require
+        if: ${{ !cancelled() }}
+        env:
+          REQUIRE: ""
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        shell: bash
+        run: PATH="$(cygpath -u "$MSYS2_LOCATION")/ucrt64/bin:$PATH" TARGET_RUBY="$PWD/build/miniruby.exe" TARGET_RUBY_ARGS="-I $PWD/ruby/lib" ruby stress-repo/stress/driver.rb stress-repo/stress/seq2.rb $RUNS $PARALLEL $TIMEOUT
+      - name: require weakref
+        if: ${{ !cancelled() }}
+        env:
+          REQUIRE: weakref
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        shell: bash
+        run: PATH="$(cygpath -u "$MSYS2_LOCATION")/ucrt64/bin:$PATH" TARGET_RUBY="$PWD/build/miniruby.exe" TARGET_RUBY_ARGS="-I $PWD/ruby/lib" ruby stress-repo/stress/driver.rb stress-repo/stress/seq2.rb $RUNS $PARALLEL $TIMEOUT
+      - name: require delegate
+        if: ${{ !cancelled() }}
+        env:
+          REQUIRE: delegate
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        shell: bash
+        run: PATH="$(cygpath -u "$MSYS2_LOCATION")/ucrt64/bin:$PATH" TARGET_RUBY="$PWD/build/miniruby.exe" TARGET_RUBY_ARGS="-I $PWD/ruby/lib" ruby stress-repo/stress/driver.rb stress-repo/stress/seq2.rb $RUNS $PARALLEL $TIMEOUT
